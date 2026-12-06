@@ -151,7 +151,7 @@
   "utm_e0": 534377.2650599361,
   "utm_n0": 5110506.384863876,
   "utm_zone": "10N",
-  "outline_file": "data/msh_scorched_zone_utm10n.csv", "outline_show": 1, "outline_alpha": 1.0,
+  "outline_file": "data/msh_scorched_zone_utm10n.csv", "outline_show": 1, "outline_alpha": 1.0, "CB_compact": 1,
   "dil_collective": 0,
   "dil_adapt_dt": 1,
   "dil_adapt_cfl": 0.2,
