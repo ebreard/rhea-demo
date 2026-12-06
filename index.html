@@ -580,13 +580,6 @@ document.addEventListener('DOMContentLoaded', async function () {
           msg = 'This graphics adapter (' + [info.vendor, info.architecture].filter(Boolean).join(' ') + ') offers less than the model needs: '
               + lacking.join(', ') + '.';
         }
-        // the dilute pass of the Kos case writes five storage textures in one stage; below that the module is left out
-        if (!(L.maxStorageTexturesPerShaderStage >= 5)) {
-          var mod = document.querySelector('#solver_mode-select option[value="turbidity"]');
-          if (mod) { mod.remove(); }
-          note = 'The Kos to Santorini case needs 5 storage textures per shader stage and this device offers '
-               + L.maxStorageTexturesPerShaderStage + ', so it is not listed.';
-        }
       }
     }
   } catch (e) { msg = 'WebGPU could not start here: ' + e.message; }
@@ -609,7 +602,7 @@ document.addEventListener('DOMContentLoaded', async function () {
                 <div>
                     <h1>Rhea<span>-WebGPU</span></h1>
                     <p>Depth-averaged mass flows and waves on the GPU</p>
-                    <p class="masthead-note">Demo: choose a case and press <b>Load and run</b>. At Fuego and in Langtang, tap the map to start a flow. The Kos to Santorini current and the Etna lava flow start by themselves; open Time Series Plots under the map for the Kos deposit at the four drill sites. It runs on this device's graphics chip and needs WebGPU: recent Chrome on Android, Safari on iOS 26 or later, or Chrome and Edge on a computer. <span style="opacity:0.6">Build 202611242255.</span></p>
+                    <p class="masthead-note">Demo: choose a case and press <b>Load and run</b>. At Fuego and in Langtang, tap the map to start a flow. The Kos to Santorini current, the St Helens blast and the Etna and Kilauea lava flows start by themselves; open Time Series Plots under the map for the Kos deposit at the four drill sites. It runs on this device's graphics chip and needs WebGPU: recent Chrome on Android, Safari on iOS 26 or later, or Chrome and Edge on a computer. <span style="opacity:0.6">Build 202612051747.</span></p>
                 </div>
             </div>
             <div id="examples-container" class="custom-window">
@@ -622,6 +615,7 @@ document.addEventListener('DOMContentLoaded', async function () {
                          <label for="solver_mode-select">Solver mode:</label>
                          <select id="solver_mode-select">
                              <option value="pdc">Rhea-PDC (concentrated: dense granular flows)</option>
+                             <option value="pdcdilute">Rhea-PDC (dilute: turbulent suspension currents)</option>
                             <option value="rheaflood">Rhea-Flood (floods and bulking flows)</option>
                             <option value="rhealava">Rhea-LavaFlow (lava: viscous, yield stress, cooling)</option>
                             <option value="turbidity">Rhea-Turbidity (submarine currents in seawater)</option>
@@ -2182,7 +2176,7 @@ document.addEventListener('DOMContentLoaded', async function () {
 <div id="rhea-lock-msg" style="margin-top:8px;color:#f0a080;min-height:1.2em;"></div>
 </form>
 </div>
-<script>(function(){var d="rhea.demo.key",l=document.getElementById("rhea-lock"),r=document.getElementById("rhea-lock-msg"),c=!1,o=[];window.__rheaOnReady=function(e){document.readyState==="loading"?document.addEventListener("DOMContentLoaded",e):o.push(e)},window.__rheaFlushReady=function(){var e=o;o=[];for(var a=0;a<e.length;a++)e[a]()};var s="";async function m(e){var a=await fetch("app.bin?v=202611242255");if(!a.ok)throw new Error("the model file did not download, HTTP "+a.status);var t=new Uint8Array(await a.arrayBuffer()),y=await crypto.subtle.importKey("raw",new TextEncoder().encode(e),"PBKDF2",!1,["deriveKey"]),p=await crypto.subtle.deriveKey({name:"PBKDF2",salt:t.slice(0,16),iterations:25e4,hash:"SHA-256"},y,{name:"AES-GCM",length:256},!1,["decrypt"]),f=await crypto.subtle.decrypt({name:"AES-GCM",iv:t.slice(16,28)},p,t.slice(28));try{sessionStorage.setItem(d,e)}catch{}var i=document.createElement("script");i.type="module",i.textContent=new TextDecoder().decode(f)+";window.__rheaFlushReady();",document.body.appendChild(i),c=!0,l.style.display="none"}async function u(e,a){if(c)return!0;try{return await m(e),!0}catch(t){return s=t&&t.name==="OperationError"?"":"It could not start ("+(t&&t.name||"error")+": "+(t&&t.message||t)+"). Reload the page. If it repeats, send a screenshot of this box.",a||(r.textContent=s||"That password does not open it."),!1}}var n=(location.hash.match(/[#&]k=([^&]+)/)||[])[1];n&&(n=decodeURIComponent(n),history.replaceState(null,"",location.pathname+location.search));var h=null;try{h=sessionStorage.getItem(d)}catch{}document.getElementById("rhea-lock-form").addEventListener("submit",function(e){e.preventDefault(),r.textContent="Opening...",u(document.getElementById("rhea-lock-pw").value,!1)}),(async function(){var e=n||h;e&&await u(e,!0)||(l.style.display="flex",e&&(r.textContent=s||"That link no longer opens it. Ask for the current one."))})()})();</script>
+<script>(function(){var d="rhea.demo.key",l=document.getElementById("rhea-lock"),r=document.getElementById("rhea-lock-msg"),c=!1,o=[];window.__rheaOnReady=function(e){document.readyState==="loading"?document.addEventListener("DOMContentLoaded",e):o.push(e)},window.__rheaFlushReady=function(){var e=o;o=[];for(var a=0;a<e.length;a++)e[a]()};var s="";async function m(e){var a=await fetch("app.bin?v=202612051747");if(!a.ok)throw new Error("the model file did not download, HTTP "+a.status);var t=new Uint8Array(await a.arrayBuffer()),y=await crypto.subtle.importKey("raw",new TextEncoder().encode(e),"PBKDF2",!1,["deriveKey"]),p=await crypto.subtle.deriveKey({name:"PBKDF2",salt:t.slice(0,16),iterations:25e4,hash:"SHA-256"},y,{name:"AES-GCM",length:256},!1,["decrypt"]),f=await crypto.subtle.decrypt({name:"AES-GCM",iv:t.slice(16,28)},p,t.slice(28));try{sessionStorage.setItem(d,e)}catch{}var i=document.createElement("script");i.type="module",i.textContent=new TextDecoder().decode(f)+";window.__rheaFlushReady();",document.body.appendChild(i),c=!0,l.style.display="none"}async function u(e,a){if(c)return!0;try{return await m(e),!0}catch(t){return s=t&&t.name==="OperationError"?"":"It could not start ("+(t&&t.name||"error")+": "+(t&&t.message||t)+"). Reload the page. If it repeats, send a screenshot of this box.",a||(r.textContent=s||"That password does not open it."),!1}}var n=(location.hash.match(/[#&]k=([^&]+)/)||[])[1];n&&(n=decodeURIComponent(n),history.replaceState(null,"",location.pathname+location.search));var h=null;try{h=sessionStorage.getItem(d)}catch{}document.getElementById("rhea-lock-form").addEventListener("submit",function(e){e.preventDefault(),r.textContent="Opening...",u(document.getElementById("rhea-lock-pw").value,!1)}),(async function(){var e=n||h;e&&await u(e,!0)||(l.style.display="flex",e&&(r.textContent=s||"That link no longer opens it. Ask for the current one."))})()})();</script>
  
     
 </body>

@@ -20,6 +20,16 @@
   "set": "showcase"
  },
  {
+  "index": 292,
+  "id": "Anly_MSH_ENS",
+  "dir": "./examples/Anly_MSH_ENS/",
+  "title": "Mount St Helens 1980 directed blast, calibrated source, 52 m grid, 10 min (starts by itself)",
+  "solver": "pdcdilute",
+  "listed": true,
+  "menu": 112,
+  "set": "showcase"
+ },
+ {
   "index": 294,
   "id": "Nepal_Langtang_click",
   "dir": "./examples/Nepal_Langtang_click/",
@@ -47,6 +57,16 @@
   "solver": "rhealava",
   "listed": true,
   "menu": 10613,
+  "set": "showcase"
+ },
+ {
+  "index": 844,
+  "id": "Lava_J_kilauea_fissure8",
+  "dir": "./examples/Lava_J_kilauea_fissure8/",
+  "title": "Kilauea lava from a fissure (2018 fissure 8 site), 6 h, Rhea-LavaFlow",
+  "solver": "rhealava",
+  "listed": true,
+  "menu": 10614,
   "set": "showcase"
  }
 ]
