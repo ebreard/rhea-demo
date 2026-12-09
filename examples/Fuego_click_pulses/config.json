@@ -80,5 +80,7 @@
  "dil_adapt_dt": 0,
  "slide_dilatancy": 0,
  "slide_pore_litho_cap": 1,
- "data_dir": "./examples/Fuego_pile_small/"
+ "data_dir": "./examples/Fuego_pile_small/",
+ "slide_open_noinflow": 3,
+ "bathy_flatten_edges": 0
 }

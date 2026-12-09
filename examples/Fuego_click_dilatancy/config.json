@@ -128,5 +128,6 @@
  "data_dir": "./examples/Fuego_selffluid/",
  "click_pulse_volume": 5000000.0,
  "click_pulse_duration": 20.0,
- "click_pulse_diameter": 173.0
+ "click_pulse_diameter": 173.0,
+ "slide_open_noinflow": 3
 }
