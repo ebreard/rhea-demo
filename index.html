@@ -522,6 +522,11 @@
 #uploads-container, #design-container, #mods-container, #boundary-container, #sediment-container,
 #disturbance-container, #analysis-container, #animations-container, #downloads-container,
 #parameters-container { display: none !important; }
+/* the welcome window's button sits in a band of the card's colour that stays at the foot of the card, so on a short screen
+   (a phone held sideways) the button is in sight and the text scrolls under the band (10 Dec 2026) */
+#rhea-intro .intro-foot { position: sticky; bottom: 0; margin: 0 -22px -18px; padding: 6px 22px 18px;
+  background: var(--crater-2); box-shadow: 0 -10px 10px -4px var(--crater-2); }
+#rhea-intro .intro-foot .intro-ok { margin-top: 8px; }
 @media (max-width: 820px) {
   #main-container { flex-direction: column; width: 100%; height: auto; padding: 0 10px 16px; box-sizing: border-box; }
   #verticalbar, #consolebar { width: auto; margin: 4px 0; }
@@ -571,6 +576,8 @@
     box.textContent = 'Something failed (tap to hide). A screenshot of this box is enough to find the cause:\n' + lines.join('\n');
   }
   window.__rheaShow = show;
+  // the last graphics messages are kept even without ?debug, for the tap check below to report (10 Dec 2026)
+  var gpuMsgs = window.__rheaGpuMsgs = [];
   window.addEventListener('error', function (e) {
     if (/ResizeObserver/.test(e.message || '')) { return; }
     show((e.message || 'error') + (e.filename ? '  [' + String(e.filename).split('/').pop().slice(0, 40) + ':' + e.lineno + ']' : ''));
@@ -581,12 +588,145 @@
     var rd = GA.requestDevice;
     GA.requestDevice = function () {
       return rd.apply(this, arguments).then(function (d) {
-        d.addEventListener('uncapturederror', function (ev) { if (debug) { show('GPU: ' + ((ev.error && ev.error.message) || ev.error)); } });
+        d.addEventListener('uncapturederror', function (ev) {
+          var t = 'GPU: ' + ((ev.error && ev.error.message) || ev.error);
+          gpuMsgs.push(String(t).slice(0, 240));
+          if (gpuMsgs.length > 3) { gpuMsgs.shift(); }
+          if (debug) { show(t); }
+        });
         d.lost.then(function (i) { if (i.reason !== 'destroyed') { show('GPU device lost (' + i.reason + '): ' + (i.message || '')); } });
         return d;
       }, function (err) { show('GPU device request failed: ' + ((err && err.message) || err)); throw err; });
     };
   }
+})();
+</script>
+<script>
+(function () {
+  // Taps on the map (10 Dec 2026, after a tap on a phone started nothing). A tap on the map either starts an eruption,
+  // shown by a ring where the finger was, or a line on the map says why it cannot. A touch tap that the browser never
+  // turns into a click gets its click from here, once. The first eruption of a run is checked 2 s of model time later:
+  // no flow on the map then opens the error box with the last graphics messages, so a screenshot shows the cause.
+  var cv = null, note = null, noteTimer = 0, before = -1, down = null, sent = null;
+  function canvas() {
+    if (!cv || !cv.isConnected) { cv = document.getElementById('webgpuCanvas'); }
+    return cv;
+  }
+  function consts() {
+    try { return window.celerisConstants ? window.celerisConstants() : null; } catch (e) { return null; }
+  }
+  function released() { var c = consts(); return c ? (c.click_pulses_released || 0) : 0; }
+  function say(text) {
+    var c = canvas();
+    if (!c || !document.body) { return; }
+    if (!note) {
+      note = document.createElement('div');
+      note.id = 'rhea-tap-note';
+      note.setAttribute('role', 'status');
+      note.style.cssText = 'position:fixed;z-index:9000;pointer-events:none;padding:6px 12px;border-radius:6px;max-width:84vw;'
+        + 'background:rgba(10,14,20,0.88);color:#fff;font:14px/1.3 sans-serif;text-align:center;transform:translateX(-50%);'
+        + 'transition:opacity 0.4s;';
+      document.body.appendChild(note);
+    }
+    var r = c.getBoundingClientRect();
+    note.textContent = text;
+    note.style.left = (r.left + 0.5 * r.width) + 'px';
+    note.style.top = (Math.max(r.top, 0) + 10) + 'px';
+    note.style.opacity = '1';
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(function () { note.style.opacity = '0'; }, 2600);
+  }
+  function ring(x, y) {
+    if (!document.body) { return; }
+    var d = document.createElement('div');
+    d.className = 'rhea-tap-ring';
+    d.style.cssText = 'position:fixed;z-index:9000;pointer-events:none;width:40px;height:40px;margin:-20px 0 0 -20px;'
+      + 'border:3px solid #ffb347;border-radius:50%;box-sizing:border-box;transition:transform 0.9s ease-out,opacity 0.9s ease-out;'
+      + 'left:' + x + 'px;top:' + y + 'px;';
+    document.body.appendChild(d);
+    d.getBoundingClientRect();
+    d.style.transform = 'scale(2.5)';
+    d.style.opacity = '0';
+    setTimeout(function () { d.remove(); }, 1000);
+  }
+  function report(n, what) {
+    var g = (window.__rheaGpuMsgs || []).join(' | ');
+    if (window.__rheaShow) {
+      window.__rheaShow('Tap ' + n + ' started an eruption, but ' + what + '. ' + (g ? 'Graphics messages: ' + g : 'No graphics message.'));
+    }
+  }
+  function watch(n) {
+    // the model time of the tap; the check waits for 2 s more of it, and gives up after a minute of a paused run
+    var t0 = window.celerisTime ? window.celerisTime() : 0, start = Date.now();
+    var timer = setInterval(async function () {
+      var t = window.celerisTime ? window.celerisTime() : 0;
+      if (t - t0 < 2.0) {
+        if (Date.now() - start > 60000) {
+          clearInterval(timer);
+          if (!(window.celerisPaused && window.celerisPaused())) { report(n, 'the model clock stayed at t = ' + t.toFixed(1) + ' s'); }
+        }
+        return;
+      }
+      clearInterval(timer);
+      try {
+        var f = await window.celerisReadField('slide', 0);
+        var s = 0, bad = 0;
+        for (var i = 0; i < f.length; i++) { var v = f[i]; if (v > 0) { s += v; } else if (!(v <= 0)) { bad++; } }
+        if (!(s > 0)) { report(n, 'no flow is on the map at t = ' + t.toFixed(1) + ' s'); }
+        else if (bad > 0) { report(n, bad + ' cells of the flow are not numbers at t = ' + t.toFixed(1) + ' s'); }
+      } catch (e) { report(n, 'the flow could not be read (' + ((e && e.message) || e) + ')'); }
+    }, 500);
+  }
+  window.addEventListener('pointerdown', function (ev) {
+    down = null;
+    if (ev.pointerType === 'mouse' || !ev.isPrimary || ev.target !== canvas()) { return; }
+    down = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, t: Date.now(), clicked: false };
+  }, true);
+  window.addEventListener('pointercancel', function (ev) { if (down && ev.pointerId === down.id) { down = null; } }, true);
+  window.addEventListener('pointerup', function (ev) {
+    var d = down;
+    if (!d || ev.pointerId !== d.id) { return; }
+    if (Math.hypot(ev.clientX - d.x, ev.clientY - d.y) > 8 || Date.now() - d.t > 800) { down = null; return; }
+    var x = ev.clientX, y = ev.clientY;
+    setTimeout(function () {
+      if (down !== d || d.clicked) { return; }
+      down = null;
+      var c = canvas();
+      if (!c) { return; }
+      sent = { t: Date.now(), x: x, y: y };
+      c.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y, button: 0 }));
+    }, 450);
+  }, true);
+  window.addEventListener('click', function (ev) {
+    if (ev.target !== canvas()) { return; }
+    if (down) { down.clicked = true; }
+    // the browser's own click arriving late for a tap already sent from here is the same tap, not a second one
+    if (ev.isTrusted && sent && Date.now() - sent.t < 1500 && Math.abs(ev.clientX - sent.x) < 24 && Math.abs(ev.clientY - sent.y) < 24) {
+      sent = null;
+      before = -1;
+      ev.stopImmediatePropagation();
+      ev.preventDefault();
+      return;
+    }
+    before = released();
+  }, true);
+  window.addEventListener('click', function (ev) {
+    if (ev.target !== canvas() || before < 0) { return; }
+    var was = before, n = released(), c = consts();
+    before = -1;
+    if (n > was) {
+      ring(ev.clientX, ev.clientY);
+      if (window.celerisPaused && window.celerisPaused()) { say('Eruption ' + n + ' waits: the run is paused.'); }
+      else { say(n === 1 ? 'Eruption 1 started. Tap again for more.' : 'Eruption ' + n + ' started.'); }
+      if (n === 1 && window.celerisReadField) { watch(n); }
+      return;
+    }
+    if (window.__caseLoading === true) { say('The case is still loading.'); return; }
+    if (!c) { say('Press Load and run first, then tap the map.'); return; }
+    if (c.viewType == 2) { say('Taps start flows in the map view, not in the 3D view.'); return; }
+    if (c.slide_click_pulse != 1) { say('This case starts by itself. Taps start flows at Fuego and in Langtang.'); return; }
+    say('That tap did not start a flow.');
+  });
 })();
 </script>
 <script>
@@ -634,7 +774,7 @@ document.addEventListener('DOMContentLoaded', async function () {
         <p class="intro-attr">French National Convention, 8 May 1793 (<i lang="fr">Collection générale des décrets rendus par la Convention nationale</i>, p. 72); popularised by Stan Lee, <i>Amazing Fantasy</i> #15 (1962).</p>
         <p id="rhea-intro-text">Rhea should be used with caution, and with prior knowledge of the physics and of how the tool can be used. Without that, it is a video game rather than a tool for education or robust science.</p>
         <p>To set up new simulations, please get in touch: <a id="rhea-intro-mail" href="#"></a></p>
-        <button type="button" class="intro-ok" id="rhea-intro-ok">I understand</button>
+        <div class="intro-foot"><button type="button" class="intro-ok" id="rhea-intro-ok">I understand</button></div>
     </div>
 </div>
 <script>const RHEA_CONTACT_EMAIL="eric.breard@ed.ac.uk";(function(){const n="rhea_intro_ok_v1",o=document.getElementById("rhea-intro"),a=document.getElementById("rhea-intro-ok"),c=document.getElementById("rhea-intro-mail");c.href="mailto:"+RHEA_CONTACT_EMAIL,c.textContent=RHEA_CONTACT_EMAIL;function r(){o.hidden=!1,a.focus()}a.addEventListener("click",function(){o.hidden=!0;try{localStorage.setItem(n,"1")}catch{}}),document.addEventListener("click",function(t){t.target.closest&&t.target.closest("#rhea-intro-about")&&(t.preventDefault(),r())});const e=new URLSearchParams(window.location.search),s=e.has("nointro")&&e.get("nointro")!=="0"||e.has("headless")||navigator.webdriver===!0;let i=!1;try{i=localStorage.getItem(n)==="1"}catch{}!s&&!i&&r()})();</script>
@@ -646,7 +786,7 @@ document.addEventListener('DOMContentLoaded', async function () {
                 <div>
                     <h1>Rhea<span>-WebGPU</span></h1>
                     <p>Depth-averaged mass flows and waves on the GPU</p>
-                    <p class="masthead-note">Demo: choose a case and press <b>Load and run</b>. At Fuego and in Langtang, tap the map to start a flow. The Kos to Santorini current, the St Helens blast and the Etna and Kilauea lava flows start by themselves; open Time Series Plots under the map for the Kos deposit at the four drill sites. It runs on this device's graphics chip and needs WebGPU: recent Chrome on Android, Safari on iOS 26 or later, or Chrome and Edge on a computer. <a href="#" id="rhea-intro-about">About</a> <span style="opacity:0.6">Build 202612090952.</span></p>
+                    <p class="masthead-note">Demo: choose a case and press <b>Load and run</b>. At Fuego and in Langtang, tap the map to start a flow. The Kos to Santorini current, the St Helens blast and the Etna and Kilauea lava flows start by themselves; open Time Series Plots under the map for the Kos deposit at the four drill sites. It runs on this device's graphics chip and needs WebGPU: recent Chrome on Android, Safari on iOS 26 or later, or Chrome and Edge on a computer. <a href="#" id="rhea-intro-about">About</a> <span style="opacity:0.6">Build 202612100946.</span></p>
                 </div>
             </div>
             <div id="examples-container" class="custom-window">
@@ -2220,7 +2360,7 @@ document.addEventListener('DOMContentLoaded', async function () {
 <div id="rhea-lock-msg" style="margin-top:8px;color:#f0a080;min-height:1.2em;"></div>
 </form>
 </div>
-<script>(function(){var d="rhea.demo.key",l=document.getElementById("rhea-lock"),r=document.getElementById("rhea-lock-msg"),c=!1,o=[];window.__rheaOnReady=function(e){document.readyState==="loading"?document.addEventListener("DOMContentLoaded",e):o.push(e)},window.__rheaFlushReady=function(){var e=o;o=[];for(var a=0;a<e.length;a++)e[a]()};var s="";async function m(e){var a=await fetch("app.bin?v=202612090952");if(!a.ok)throw new Error("the model file did not download, HTTP "+a.status);var t=new Uint8Array(await a.arrayBuffer()),y=await crypto.subtle.importKey("raw",new TextEncoder().encode(e),"PBKDF2",!1,["deriveKey"]),p=await crypto.subtle.deriveKey({name:"PBKDF2",salt:t.slice(0,16),iterations:25e4,hash:"SHA-256"},y,{name:"AES-GCM",length:256},!1,["decrypt"]),f=await crypto.subtle.decrypt({name:"AES-GCM",iv:t.slice(16,28)},p,t.slice(28));try{sessionStorage.setItem(d,e)}catch{}var i=document.createElement("script");i.type="module",i.textContent=new TextDecoder().decode(f)+";window.__rheaFlushReady();",document.body.appendChild(i),c=!0,l.style.display="none"}async function u(e,a){if(c)return!0;try{return await m(e),!0}catch(t){return s=t&&t.name==="OperationError"?"":"It could not start ("+(t&&t.name||"error")+": "+(t&&t.message||t)+"). Reload the page. If it repeats, send a screenshot of this box.",a||(r.textContent=s||"That password does not open it."),!1}}var n=(location.hash.match(/[#&]k=([^&]+)/)||[])[1];n&&(n=decodeURIComponent(n),history.replaceState(null,"",location.pathname+location.search));var h=null;try{h=sessionStorage.getItem(d)}catch{}document.getElementById("rhea-lock-form").addEventListener("submit",function(e){e.preventDefault(),r.textContent="Opening...",u(document.getElementById("rhea-lock-pw").value,!1)}),(async function(){var e=n||h;e&&await u(e,!0)||(l.style.display="flex",e&&(r.textContent=s||"That link no longer opens it. Ask for the current one."))})()})();</script>
+<script>(function(){var d="rhea.demo.key",l=document.getElementById("rhea-lock"),r=document.getElementById("rhea-lock-msg"),c=!1,o=[];window.__rheaOnReady=function(e){document.readyState==="loading"?document.addEventListener("DOMContentLoaded",e):o.push(e)},window.__rheaFlushReady=function(){var e=o;o=[];for(var a=0;a<e.length;a++)e[a]()};var s="";async function m(e){var a=await fetch("app.bin?v=202612100946");if(!a.ok)throw new Error("the model file did not download, HTTP "+a.status);var t=new Uint8Array(await a.arrayBuffer()),y=await crypto.subtle.importKey("raw",new TextEncoder().encode(e),"PBKDF2",!1,["deriveKey"]),p=await crypto.subtle.deriveKey({name:"PBKDF2",salt:t.slice(0,16),iterations:25e4,hash:"SHA-256"},y,{name:"AES-GCM",length:256},!1,["decrypt"]),f=await crypto.subtle.decrypt({name:"AES-GCM",iv:t.slice(16,28)},p,t.slice(28));try{sessionStorage.setItem(d,e)}catch{}var i=document.createElement("script");i.type="module",i.textContent=new TextDecoder().decode(f)+";window.__rheaFlushReady();",document.body.appendChild(i),c=!0,l.style.display="none"}async function u(e,a){if(c)return!0;try{return await m(e),!0}catch(t){return s=t&&t.name==="OperationError"?"":"It could not start ("+(t&&t.name||"error")+": "+(t&&t.message||t)+"). Reload the page. If it repeats, send a screenshot of this box.",a||(r.textContent=s||"That password does not open it."),!1}}var n=(location.hash.match(/[#&]k=([^&]+)/)||[])[1];n&&(n=decodeURIComponent(n),history.replaceState(null,"",location.pathname+location.search));var h=null;try{h=sessionStorage.getItem(d)}catch{}document.getElementById("rhea-lock-form").addEventListener("submit",function(e){e.preventDefault(),r.textContent="Opening...",u(document.getElementById("rhea-lock-pw").value,!1)}),(async function(){var e=n||h;e&&await u(e,!0)||(l.style.display="flex",e&&(r.textContent=s||"That link no longer opens it. Ask for the current one."))})()})();</script>
  
     
 </body>
