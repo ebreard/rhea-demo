@@ -523,9 +523,11 @@
 #disturbance-container, #analysis-container, #animations-container, #downloads-container,
 #parameters-container { display: none !important; }
 /* the welcome window's button sits in a band of the card's colour that stays at the foot of the card, so on a short screen
-   (a phone held sideways) the button is in sight and the text scrolls under the band (10 Dec 2026) */
-#rhea-intro .intro-foot { position: sticky; bottom: 0; margin: 0 -22px -18px; padding: 6px 22px 18px;
-  background: var(--crater-2); box-shadow: 0 -10px 10px -4px var(--crater-2); }
+   (a phone held sideways) the button is in sight and the text scrolls under the band (10 Dec 2026). The card keeps no bottom
+   padding and the band casts no shadow (17 Dec 2026, owner's screenshot: the e-mail half hidden): with the card's 18 px the
+   sticky band sat 18 px above its place, over the e-mail, at every size, and sideways the e-mail never came out from under it */
+#rhea-intro .intro-card { padding-bottom: 0; }
+#rhea-intro .intro-foot { position: sticky; bottom: 0; margin: 0 -22px; padding: 6px 22px 18px; background: var(--crater-2); }
 #rhea-intro .intro-foot .intro-ok { margin-top: 8px; }
 @media (max-width: 820px) {
   #main-container { flex-direction: column; width: 100%; height: auto; padding: 0 10px 16px; box-sizing: border-box; }
@@ -574,7 +576,7 @@
   // the build, the device, the browser and how far the load had come, so one screenshot says enough
   function situation() {
     var ua = navigator.userAgent, part = function (re) { return (re.exec(ua) || [''])[0]; };
-    var t = ['Build 202612161728', part(/iPhone|iPad|Android [\d.]+|Windows|Macintosh|Linux/),
+    var t = ['Build 202612222203', part(/iPhone|iPad|Android [\d.]+|Windows|Macintosh|Linux/),
              part(/(CriOS|FxiOS|EdgiOS|EdgA|Edg|SamsungBrowser|Firefox)\/[\d.]+/) || part(/(Version|Chrome)\/[\d.]+/)].filter(Boolean).join(', ');
     if (window.__rheaLoadStart) {
       t += ', ' + Math.round((performance.now() - window.__rheaLoadStart) / 1000) + ' s after Load and run';
@@ -605,7 +607,17 @@
     if (/ResizeObserver/.test(e.message || '')) { return; }
     show((e.message || 'error') + (at(e.error) || (e.filename ? '  [' + String(e.filename).split('/').pop().slice(0, 40) + ':' + e.lineno + ']' : '')));
   });
-  window.addEventListener('unhandledrejection', function (e) { show('promise: ' + ((e.reason && e.reason.message) || e.reason) + at(e.reason)); });
+  // a new case destroys the previous case's device, which cancels any readback still waiting on it (AbortError, "Buffer was
+  // unmapped before mapping was resolved"). The app marks that as handled in a listener of its own, which runs after this one,
+  // so the box decides once the event is through (17 Dec 2026, owner's screenshot: St Helens, 0 s after Load and run)
+  window.addEventListener('unhandledrejection', function (e) {
+    setTimeout(function () {
+      var r = e.reason;
+      if (e.defaultPrevented) { return; }
+      if (r && r.name === 'AbortError' && window.__rheaLoadStart && performance.now() - window.__rheaLoadStart < 5000) { return; }
+      show('promise: ' + ((r && r.message) || r) + at(r));
+    }, 0);
+  });
   var GA = window.GPUAdapter && window.GPUAdapter.prototype;
   if (GA && GA.requestDevice) {
     var rd = GA.requestDevice;
@@ -680,11 +692,13 @@
     }
   }
   function watch(n) {
-    // the model time of the tap; the check waits for 2 s more of it, and gives up after a minute of a paused run
-    var t0 = window.celerisTime ? window.celerisTime() : 0, start = Date.now();
+    // the model time of the tap; the check waits for 2 s more of it, and gives up once the clock has stood still for a minute (a
+    // slow device moves it slowly: the box said the clock had stayed where it had only crept, 20 Dec 2026)
+    var t0 = window.celerisTime ? window.celerisTime() : 0, start = Date.now(), tSeen = t0;
     var timer = setInterval(async function () {
       var t = window.celerisTime ? window.celerisTime() : 0;
       if (t - t0 < 2.0) {
+        if (t !== tSeen) { tSeen = t; start = Date.now(); }
         if (Date.now() - start > 60000) {
           clearInterval(timer);
           if (!(window.celerisPaused && window.celerisPaused())) { report(n, 'the model clock stayed at t = ' + t.toFixed(1) + ' s'); }
@@ -748,7 +762,12 @@
     if (window.__caseLoading === true) { say('The case is still loading.'); return; }
     if (!c) { say('Press Load and run first, then tap the map.'); return; }
     if (c.viewType == 2) { say('Taps start flows in the map view, not in the 3D view.'); return; }
-    if (c.slide_click_pulse != 1) { say('This case starts by itself. Taps start flows at Fuego and in Langtang.'); return; }
+    if (c.slide_click_pulse != 1) {
+      // the profile button under the map takes the taps for a path (patch_js/deposit_profile.js, 17 Dec 2026)
+      say('This case starts by itself; taps start flows only at Fuego and in Langtang. The profile button under the map plots '
+        + (Math.round(c.slide_rheology_model) === 3 ? 'the lava' : 'the deposit') + ' along a path.');
+      return;
+    }
     say('That tap did not start a flow.');
   });
 })();
@@ -810,7 +829,7 @@ document.addEventListener('DOMContentLoaded', async function () {
                 <div>
                     <h1>Rhea<span>-WebGPU</span></h1>
                     <p>Depth-averaged mass flows and waves on the GPU</p>
-                    <p class="masthead-note">Demo: choose a case and press <b>Load and run</b>. At Fuego and in Langtang, tap the map to start a flow. The Kos to Santorini current, the St Helens blast and the Etna and Kilauea lava flows start by themselves; open Time Series Plots under the map for the Kos deposit at the four drill sites. It runs on this device's graphics chip and needs WebGPU: recent Chrome on Android, Safari on iOS 26 or later, or Chrome and Edge on a computer. <a href="#" id="rhea-intro-about">About</a> <span style="opacity:0.6">Build 202612161728.</span></p>
+                    <p class="masthead-note">Demo: choose a case and press <b>Load and run</b>. At Fuego and in Langtang, tap the map to start a flow. The Kos to Santorini current, the St Helens blast and the Etna and Kilauea lava flows start by themselves; open Time Series Plots under the map for the Kos deposit at the four drill sites. The Deposit profile button under the map (Lava profile for the lava flows) plots the deposit along a path you tap on the map, or along a streamline of the flow you pick, with its grain size at St Helens and Kos. It runs on this device's graphics chip and needs WebGPU: recent Chrome on Android, Safari on iOS 26 or later, or Chrome and Edge on a computer. <a href="#" id="rhea-intro-about">About</a> <span style="opacity:0.6">Build 202612222203.</span></p>
                 </div>
             </div>
             <div id="examples-container" class="custom-window">
@@ -1076,6 +1095,15 @@ document.addEventListener('DOMContentLoaded', async function () {
                     <br />
                     <input type="number" id="colorVal_min-input" name="colorVal_minValue">
                     <button id="colorVal_min-button" type="button">Update</button>
+                    <br />
+                    <br />
+
+                    
+                    <label for="CB_ticks-input">Colour bar ticks (values separated by commas, e.g. 0.1, 1, 10; empty = automatic):</label>
+                    <br />
+                    <input type="text" id="CB_ticks-input" name="CB_ticksValue" style="width: 12em;">
+                    <button id="CB_ticks-button" type="button">Update</button>
+                    <script>(function(){var i=document.getElementById("CB_ticks-button"),n=document.getElementById("CB_ticks-input"),t=function(){var e=window.celerisConstants?window.celerisConstants():null;e&&(e.CB_ticks=n.value.trim(),window.celerisRefreshOverlay&&window.celerisRefreshOverlay())};i.addEventListener("click",t),n.addEventListener("keydown",function(e){e.key==="Enter"&&t()})})();</script>
                     <br />
                     <br />
 
@@ -2384,7 +2412,7 @@ document.addEventListener('DOMContentLoaded', async function () {
 <div id="rhea-lock-msg" style="margin-top:8px;color:#f0a080;min-height:1.2em;"></div>
 </form>
 </div>
-<script>(function(){var d="rhea.demo.key",l=document.getElementById("rhea-lock"),r=document.getElementById("rhea-lock-msg"),c=!1,o=[];window.__rheaOnReady=function(e){document.readyState==="loading"?document.addEventListener("DOMContentLoaded",e):o.push(e)},window.__rheaFlushReady=function(){var e=o;o=[];for(var a=0;a<e.length;a++)e[a]()};var s="";async function m(e){var a=await fetch("app.bin?v=202612161728");if(!a.ok)throw new Error("the model file did not download, HTTP "+a.status);var t=new Uint8Array(await a.arrayBuffer()),y=await crypto.subtle.importKey("raw",new TextEncoder().encode(e),"PBKDF2",!1,["deriveKey"]),p=await crypto.subtle.deriveKey({name:"PBKDF2",salt:t.slice(0,16),iterations:25e4,hash:"SHA-256"},y,{name:"AES-GCM",length:256},!1,["decrypt"]),f=await crypto.subtle.decrypt({name:"AES-GCM",iv:t.slice(16,28)},p,t.slice(28));try{sessionStorage.setItem(d,e)}catch{}var i=document.createElement("script");i.type="module",i.textContent=new TextDecoder().decode(f)+";window.__rheaFlushReady();",document.body.appendChild(i),c=!0,l.style.display="none"}async function u(e,a){if(c)return!0;try{return await m(e),!0}catch(t){return s=t&&t.name==="OperationError"?"":"It could not start ("+(t&&t.name||"error")+": "+(t&&t.message||t)+"). Reload the page. If it repeats, send a screenshot of this box.",a||(r.textContent=s||"That password does not open it."),!1}}var n=(location.hash.match(/[#&]k=([^&]+)/)||[])[1];n&&(n=decodeURIComponent(n),history.replaceState(null,"",location.pathname+location.search));var h=null;try{h=sessionStorage.getItem(d)}catch{}document.getElementById("rhea-lock-form").addEventListener("submit",function(e){e.preventDefault(),r.textContent="Opening...",u(document.getElementById("rhea-lock-pw").value,!1)}),(async function(){var e=n||h;e&&await u(e,!0)||(l.style.display="flex",e&&(r.textContent=s||"That link no longer opens it. Ask for the current one."))})()})();</script>
+<script>(function(){var d="rhea.demo.key",l=document.getElementById("rhea-lock"),r=document.getElementById("rhea-lock-msg"),c=!1,o=[];window.__rheaOnReady=function(e){document.readyState==="loading"?document.addEventListener("DOMContentLoaded",e):o.push(e)},window.__rheaFlushReady=function(){var e=o;o=[];for(var a=0;a<e.length;a++)e[a]()};var s="";async function m(e){var a=await fetch("app.bin?v=202612222203");if(!a.ok)throw new Error("the model file did not download, HTTP "+a.status);var t=new Uint8Array(await a.arrayBuffer()),y=await crypto.subtle.importKey("raw",new TextEncoder().encode(e),"PBKDF2",!1,["deriveKey"]),p=await crypto.subtle.deriveKey({name:"PBKDF2",salt:t.slice(0,16),iterations:25e4,hash:"SHA-256"},y,{name:"AES-GCM",length:256},!1,["decrypt"]),f=await crypto.subtle.decrypt({name:"AES-GCM",iv:t.slice(16,28)},p,t.slice(28));try{sessionStorage.setItem(d,e)}catch{}var i=document.createElement("script");i.type="module",i.textContent=new TextDecoder().decode(f)+";window.__rheaFlushReady();",document.body.appendChild(i),c=!0,l.style.display="none"}async function u(e,a){if(c)return!0;try{return await m(e),!0}catch(t){return s=t&&t.name==="OperationError"?"":"It could not start ("+(t&&t.name||"error")+": "+(t&&t.message||t)+"). Reload the page. If it repeats, send a screenshot of this box.",a||(r.textContent=s||"That password does not open it."),!1}}var n=(location.hash.match(/[#&]k=([^&]+)/)||[])[1];n&&(n=decodeURIComponent(n),history.replaceState(null,"",location.pathname+location.search));var h=null;try{h=sessionStorage.getItem(d)}catch{}document.getElementById("rhea-lock-form").addEventListener("submit",function(e){e.preventDefault(),r.textContent="Opening...",u(document.getElementById("rhea-lock-pw").value,!1)}),(async function(){var e=n||h;e&&await u(e,!0)||(l.style.display="flex",e&&(r.textContent=s||"That link no longer opens it. Ask for the current one."))})()})();</script>
  
     
 </body>

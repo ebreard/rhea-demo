@@ -23,7 +23,7 @@
   "index": 292,
   "id": "Anly_MSH_ENS",
   "dir": "./examples/Anly_MSH_ENS/",
-  "title": "Mount St Helens 1980 directed blast, calibrated source, 52 m grid, 10 min (starts by itself)",
+  "title": "Mount St Helens 1980 directed blast, calibrated source, 52 m grid, 1500 s (starts by itself)",
   "solver": "pdcdilute",
   "listed": true,
   "menu": 112,

@@ -88,7 +88,7 @@
   "slide_two_theta": 2.6,
   "slide_vel_floor_frac": 0.1,
   "slide_pore_T": 600.0,
-  "sim_end_time": 600.01,
+  "sim_end_time": 1500.01,
   "slide_ic_tophat": 0,
   "slide_h_background": 0.0,
   "slide_rheology_model": 0,
